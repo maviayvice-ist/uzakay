@@ -1,0 +1,38 @@
+name: APK derle
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Proje dosyalarini tamamla
+        run: |
+          base64 -d kaynak.b64 | tar xz
+          flutter create --org com.maviay --project-name uzakay --platforms android .
+          flutter pub add flutter_webrtc web_socket_channel shared_preferences
+          f=android/app/build.gradle.kts; [ -f "$f" ] || f=android/app/build.gradle
+          sed -i 's/flutter\.minSdkVersion/24/' "$f"
+          rm -f test/widget_test.dart
+          pip install --break-system-packages pillow
+          python3 ikon.py
+      - name: APK derle
+        run: flutter build apk --release
+      - name: Yayinla
+        run: cp build/app/outputs/flutter-apk/app-release.apk Uzakay.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Uzakay 1.0.${{ github.run_number }}
+          files: Uzakay.apk
